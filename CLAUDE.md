@@ -11,15 +11,21 @@ site, not a codebase that needs architecture, build tooling, or tests.
 
 ## Project Structure
 
-The entire site is three files at the repository root — there are no subdirectories,
-build scripts, or package manifests:
+The root of the repo is the original three-file demo site — no build scripts or package
+manifests there:
 
 - `index.html` — the single page. Displays the Octocat image and a short greeting.
 - `styles.css` — minimal styling for that page (resets margin/padding, sizes the image
   and paragraph, sets the monospace font stack).
 - `README.md` — explains what forking is and points contributors at GitHub's forking guide.
 
-There is no JavaScript, no server, and no dependency manifest (`package.json`, etc.).
+There is no JavaScript, no server, and no dependency manifest for the root site.
+
+`remotion-example/` is a separate, self-contained sub-project — a minimal
+[Remotion](https://www.remotion.dev/) video composition (`src/Root.tsx` registers a
+`HelloWorld` composition, `src/HelloWorld.tsx` animates a title with `interpolate()`/
+`spring()`). It has its own `package.json`/`tsconfig.json` and does not affect or depend
+on the root static site. See `remotion-example/README.md` for how to run it.
 
 ## Working in this Repo
 
@@ -39,3 +45,5 @@ There is no JavaScript, no server, and no dependency manifest (`package.json`, e
   existing attribute casing) when editing nearby lines.
 - `README.md` is documentation about forking, not project docs — update it only if asked
   to change that explanatory text.
+- Remotion components under `remotion-example/` must stay deterministic (no `useState`,
+  no event handlers, no `Math.random()`) — animate purely from `useCurrentFrame()`.
