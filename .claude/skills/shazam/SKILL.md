@@ -33,6 +33,14 @@ pip install shazamio
 Check `ffmpeg` is on PATH; install it via the system package manager if not
 (e.g. `apt-get install -y ffmpeg`, `brew install ffmpeg`).
 
+Some sandboxed environments (including some Claude Code remote sessions)
+route outbound HTTPS through a proxy that only allows a fixed domain
+allowlist (package registries, anthropic.com, etc.) and rejects everything
+else with a 403. Shazam's API host (`amp.shazam.com`) is not on that kind of
+allowlist, so recognition will fail there with a connectivity error even
+though the script and dependencies are installed correctly — that's an
+environment restriction, not a bug in the script.
+
 ## Usage
 
 Run the bundled script with a path to a local audio file, or a URL to one:
@@ -54,10 +62,19 @@ It prints one JSON object on stdout:
 }
 ```
 
-If nothing in the catalog matches the clip, it prints `{"matched": false}`
-instead of raising an error — treat that as "couldn't identify it," not a
-bug, and tell the user the clip may be too short, too noisy, or not in
-Shazam's catalog (e.g. it's original/unreleased audio or speech).
+If nothing in the catalog matches the clip, it prints a bare
+`{"matched": false}` with **no** `error` key — treat that, specifically, as
+"couldn't identify it," and tell the user the clip may be too short, too
+noisy, or not in Shazam's catalog (e.g. it's original/unreleased audio or
+speech).
+
+Any other failure (missing dependency, bad file path, or — commonly in
+network-restricted environments — Shazam's servers being unreachable through
+a firewall/proxy) also prints `{"matched": false, ...}` but *with* an
+`error` key explaining what went wrong. Check for that key before telling
+the user "the song wasn't found": a present `error` means recognition never
+actually ran, so relay that underlying problem instead (e.g. "I couldn't
+reach Shazam's servers from this environment" rather than "no match").
 
 A short clip (5-15 seconds) with the song audible over minimal background
 noise works best. If the user's clip is much longer, there is no need to

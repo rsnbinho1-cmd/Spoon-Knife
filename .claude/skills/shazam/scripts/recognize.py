@@ -79,6 +79,36 @@ async def recognize(audio_path: str) -> dict:
     return extract_track_info(out)
 
 
+def describe_exception(exc: Exception) -> str:
+    """Turn a raw exception into a message that tells the caller what actually
+    went wrong, instead of collapsing every failure into the same vague text.
+
+    This matters because the caller (and SKILL.md's instructions) treat a bare
+    {"matched": false} as "genuinely not in Shazam's catalog" — so any failure
+    that isn't that must say so clearly via this "error" field, not blend in.
+    """
+    name = type(exc).__name__
+
+    # shazamio raises this when Shazam's HTTP response isn't JSON — in practice
+    # that almost always means something between us and Shazam's servers
+    # (a firewall, network policy, or outage) returned an error page instead
+    # of letting the request through, not that the song was unrecognized.
+    if name == "FailedDecodeJson":
+        return (
+            "Could not reach Shazam's recognition API (got a non-JSON response, "
+            "likely blocked by a network/firewall policy or a Shazam-side outage). "
+            "This is a connectivity problem, not evidence the song is unmatched."
+        )
+
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        return "Timed out waiting for Shazam's servers — check network connectivity and retry."
+
+    if isinstance(exc, (ConnectionError, OSError)):
+        return f"Network error while contacting Shazam: {exc}"
+
+    return f"{name}: {exc}"
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(json.dumps({"matched": False, "error": "usage: recognize.py <audio-file-or-url>"}))
@@ -98,7 +128,7 @@ def main() -> int:
         print(json.dumps(result))
         return 0
     except Exception as exc:  # noqa: BLE001 - surface any failure as JSON, not a traceback
-        print(json.dumps({"matched": False, "error": str(exc)}))
+        print(json.dumps({"matched": False, "error": describe_exception(exc)}))
         return 1
     finally:
         if downloaded_path:
